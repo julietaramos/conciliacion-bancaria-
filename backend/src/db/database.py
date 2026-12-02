@@ -44,6 +44,24 @@ def init_db():
     from db.models import Conciliacion  # noqa: F401 — registers the model
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
+    _enable_row_level_security()
+
+
+def _is_postgres() -> bool:
+    return engine.dialect.name == "postgresql"
+
+
+def _enable_row_level_security():
+    """Supabase exposes every public table through its REST API (anon key).
+    RLS without policies blocks that path; the backend connects as the table
+    owner, so it is not affected."""
+    if not _is_postgres():
+        return
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        for tabla in Base.metadata.tables:
+            conn.execute(text(f'ALTER TABLE "{tabla}" ENABLE ROW LEVEL SECURITY'))
 
 
 def _add_missing_columns():
